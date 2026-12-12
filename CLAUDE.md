@@ -101,6 +101,19 @@ files) and `build.rs` live in `apps/jjb-cosmic/`.
   time: `load()` once off the UI thread, `check_line` answers `None` until
   then. The app's dock S/G toggles set `markdown::Settings::proof`; the
   editor caches per line and draws `Overlays::proof` underlines.
+- `src/correct.rs` (core) — what the language model may change: `edits`
+  diffs its reply against the line and keeps only corrections of the same
+  word, small grammar words and punctuation (`FAMILIES`, `SMALL`);
+  `Review` holds the fixes waiting for the writer, follows them through
+  edits (`follow`) and gives the text without them (`original`).
+- `src/assist.rs` (core) — runs the model: `llama-server` from `PATH`, per
+  run, loopback + a one-off key; the model's download and checksum.
+  `JJB_MODEL=<gguf>` points at a model elsewhere (the harness needs it);
+  `cargo test -p jjb-core model_probe -- --ignored --nocapture` tries it.
+- `src/correcting.rs` (app) — the dock button, the review strip, and the
+  rule that **unaccepted corrections are never written**: anything that
+  saves the open note uses `body_to_save()`, not `blocks.body()`.
+  Script steps: `correct`, `fixok:n|all`, `fixundo:n|all`, `fixshow:n`.
 - `src/platform/` (core) — the one trait that differs per OS: default
   notes dir, data dir for `index.db`, keyring, open URL. `linux.rs` is
   Secret Service (blocking) + XDG dirs; `windows.rs` is the stub for

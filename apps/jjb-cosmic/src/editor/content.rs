@@ -36,6 +36,8 @@ struct Inner {
     /// it was computed for. `None` = not asked yet, or asked before the
     /// engine was loaded — ask again.
     proof: Vec<Option<(u64, proof::Want, Vec<proof::Issue>)>>,
+    /// Corrections waiting for the writer: (line, byte range).
+    review: Vec<(usize, std::ops::Range<usize>)>,
     /// Set by the app after an automatic rewrite (`[]` → task box, a box
     /// toggle): the widget should render the caret's line, not reveal it.
     render_hint: bool,
@@ -99,6 +101,8 @@ pub struct Overlays {
     pub marks: Vec<Rectangle>,
     /// Proofreading underlines: a thin band under each flagged stretch.
     pub proof: Vec<(Rectangle, proof::Kind)>,
+    /// Underlines for corrections the writer has not accepted yet.
+    pub review: Vec<Rectangle>,
 }
 
 /// The caret or selection, in buffer coordinates.
@@ -122,6 +126,7 @@ impl RichContent {
             active: None,
             line_keys: Vec::new(),
             proof: Vec::new(),
+            review: Vec::new(),
             render_hint: false,
             bounds: Rectangle::default(),
             pointer_y: None,
@@ -130,6 +135,11 @@ impl RichContent {
             reveal_requested: false,
             unfocus_requested: false,
         }))
+    }
+
+    /// Which stretches to underline as corrections to review.
+    pub fn set_review(&self, marks: Vec<(usize, std::ops::Range<usize>)>) {
+        self.0.borrow_mut().review = marks;
     }
 
     /// Ask the widget to show the caret's line rendered at the next layout
@@ -613,6 +623,27 @@ impl RichContent {
                 // Proofreading underlines: each issue's byte range → the
                 // glyphs it covers on this run. The word under the caret
                 // is left alone while it is still being typed.
+                let underline = |range: &std::ops::Range<usize>, thick: f32| {
+                    let (mut x0, mut x1) = (f32::MAX, f32::MIN);
+                    for g in run
+                        .glyphs
+                        .iter()
+                        .filter(|g| g.start < range.end && g.end > range.start)
+                    {
+                        x0 = x0.min(g.x);
+                        x1 = x1.max(g.x + g.w);
+                    }
+                    (x0 < x1).then(|| Rectangle {
+                        x: x0,
+                        y: run.line_y + size * 0.14,
+                        width: x1 - x0,
+                        height: thick,
+                    })
+                };
+                for (_, range) in inner.review.iter().filter(|(l, _)| *l == run.line_i) {
+                    o.review
+                        .extend(underline(range, (size * 0.12).clamp(2.0, 3.5)));
+                }
                 if let Some(Some((_, _, issues))) = proofs.get(run.line_i) {
                     for issue in issues {
                         let on_caret = run.line_i == caret.line
@@ -621,25 +652,8 @@ impl RichContent {
                         if on_caret {
                             continue;
                         }
-                        let (mut x0, mut x1) = (f32::MAX, f32::MIN);
-                        for g in run
-                            .glyphs
-                            .iter()
-                            .filter(|g| g.start < issue.range.end && g.end > issue.range.start)
-                        {
-                            x0 = x0.min(g.x);
-                            x1 = x1.max(g.x + g.w);
-                        }
-                        if x0 < x1 {
-                            o.proof.push((
-                                Rectangle {
-                                    x: x0,
-                                    y: run.line_y + size * 0.14,
-                                    width: x1 - x0,
-                                    height: (size * 0.09).clamp(1.5, 2.5),
-                                },
-                                issue.kind,
-                            ));
+                        if let Some(r) = underline(&issue.range, (size * 0.09).clamp(1.5, 2.5)) {
+                            o.proof.push((r, issue.kind));
                         }
                     }
                 }

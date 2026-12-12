@@ -92,6 +92,19 @@ pub fn ready() -> bool {
     ENGINE.get().is_some()
 }
 
+/// Whether `word` is in the dictionary, in any English. `true` for every
+/// word while the engine is not loaded.
+#[must_use]
+pub fn known_word(word: &str) -> bool {
+    use harper_core::spell::Dictionary as _;
+    ENGINE.get().is_none_or(|e| {
+        e.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .dict
+            .contains_word_str(word)
+    })
+}
+
 /// Lines the checker never reads: Attic's own machinery inside the text.
 #[must_use]
 pub fn skip_line(text: &str) -> bool {

@@ -56,6 +56,21 @@ pub fn end_pos(content: &Content) -> text_editor::Position {
     text_editor::Position { line, column }
 }
 
+/// The caret on `line`, at the character boundary at or before `column`.
+fn place_caret(content: &mut Content, line: usize, column: usize) {
+    let column = content.line(line).map_or(0, |l| {
+        let mut c = column.min(l.text.len());
+        while !l.text.is_char_boundary(c) {
+            c -= 1;
+        }
+        c
+    });
+    content.move_to(text_editor::Cursor {
+        position: text_editor::Position { line, column },
+        selection: None,
+    });
+}
+
 /// Byte offset of `pos` in `text` (lines split on `\n`), clamped to the
 /// text and to a character boundary.
 fn offset_of(text: &str, pos: text_editor::Position) -> usize {
@@ -235,6 +250,54 @@ impl Blocks {
         };
         if let (Some(c), Some(content)) = (cursor, self.focused_text()) {
             content.move_to(c);
+        }
+    }
+
+    /// Show `body` instead, the caret staying as near as it can to where
+    /// it was (a line may have become shorter, or gained a wide letter).
+    pub fn replace_body(&mut self, body: &str) {
+        let focus = self.focused;
+        let at = self.text(focus).map(|c| c.cursor().position);
+        self.rebuild(body, focus, None);
+        if let (Some(pos), Some(content)) = (at, self.focused_text()) {
+            let line = pos.line.min(content.line_count().saturating_sub(1));
+            place_caret(content, line, pos.column);
+        }
+    }
+
+    /// Put the caret on a line of the body, at a byte of it, and have the
+    /// note scroll there.
+    pub fn caret_to(&mut self, line: usize, column: usize) {
+        let offsets = self.line_offsets();
+        let Some(block) = (0..self.items.len()).find(|&i| {
+            matches!(self.items[i], Block::Text { .. })
+                && (offsets[i]..offsets[i + 1]).contains(&line)
+        }) else {
+            return;
+        };
+        self.clear_span(None);
+        self.focused = block;
+        if let Some(content) = self.focused_text() {
+            place_caret(content, line - offsets[block], column);
+            content.request_reveal();
+        }
+    }
+
+    /// Underline these places, given as lines of the body and byte ranges
+    /// in them, as corrections to review.
+    pub fn set_review(&self, places: &[(usize, std::ops::Range<usize>)]) {
+        let offsets = self.line_offsets();
+        for (i, block) in self.items.iter().enumerate() {
+            if let Block::Text { content, .. } = block {
+                let lines = offsets[i]..offsets[i + 1];
+                content.set_review(
+                    places
+                        .iter()
+                        .filter(|(l, _)| lines.contains(l))
+                        .map(|(l, r)| (l - offsets[i], r.clone()))
+                        .collect(),
+                );
+            }
         }
     }
 

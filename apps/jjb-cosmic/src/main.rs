@@ -7,6 +7,7 @@ mod coffee;
 mod config;
 mod debug_script;
 mod desktop;
+mod correcting;
 mod dockicon;
 mod editor;
 mod glyph;

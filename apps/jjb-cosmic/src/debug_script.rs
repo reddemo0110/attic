@@ -29,6 +29,10 @@ pub enum Step {
     SelectAll,
     /// Proofreading marks: `s`, `g`, `sg` or `off` (loads the engine first).
     Proof(jjb_core::proof::Want),
+    /// The dock's correction button: `correct` (needs the model; `JJB_MODEL`
+    /// points at it). Wait for it, then `fixok:n`, `fixundo:n`, `fixshow:n`
+    /// or `fixok:all`, `fixundo:all` decide.
+    Correct(crate::correcting::Msg),
     /// Toggle the dock's `+` section.
     Dock,
     /// Undo / redo one step.
@@ -201,6 +205,18 @@ pub fn parse(script: &str) -> Vec<Step> {
                 "format" => Step::Format(arg.trim().to_owned()),
                 "selectall" => Step::SelectAll,
                 "dock" => Step::Dock,
+                "correct" => Step::Correct(crate::correcting::Msg::Toggle),
+                "fixok" | "fixundo" | "fixshow" => {
+                    use crate::correcting::Msg;
+                    let n = arg.trim().parse().ok();
+                    Step::Correct(match (cmd, n) {
+                        ("fixok", Some(n)) => Msg::Accept(n),
+                        ("fixok", None) => Msg::AcceptAll,
+                        ("fixundo", Some(n)) => Msg::Undo(n),
+                        ("fixundo", None) => Msg::UndoAll,
+                        (_, n) => Msg::Show(n?),
+                    })
+                }
                 "proof" => {
                     let a = arg.trim();
                     Step::Proof(jjb_core::proof::Want {

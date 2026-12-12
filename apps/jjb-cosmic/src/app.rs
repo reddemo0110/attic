@@ -68,6 +68,8 @@ pub struct AppModel {
     show_markers: bool,
     /// The dock's S and G toggles: which proofreading marks to draw.
     proof: jjb_core::proof::Want,
+    /// Corrections by the local model, and their review.
+    pub(crate) correcting: crate::correcting::Correcting,
     show_nav: bool,
     show_list: bool,
     /// Immersive writing: the window fullscreen, chrome and side panes
@@ -239,9 +241,9 @@ pub struct AppModel {
     new_folder: String,
     folder_id: widget::Id,
     notes: Vec<NoteSummary>,
-    current: Option<Note>,
+    pub(crate) current: Option<Note>,
     /// The open note's body as text/image blocks.
-    blocks: Blocks,
+    pub(crate) blocks: Blocks,
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     /// Set when the last autosave failed; cleared by the next success.
@@ -606,6 +608,8 @@ pub enum Message {
     ToggleProof(jjb_core::proof::Kind),
     /// The proofreading engine finished loading: draw the marks now.
     ProofReady,
+    /// The model's corrections: run, review, accept, undo.
+    Correcting(crate::correcting::Msg),
     NewFolderName(String),
     CreateFolder,
     TakeScreenshot,
@@ -745,6 +749,7 @@ impl cosmic::Application for AppModel {
             buffet_ink,
             show_markers,
             proof,
+            correcting: Default::default(),
             show_nav,
             show_list,
             editor_font,
@@ -1334,6 +1339,12 @@ impl cosmic::Application for AppModel {
                     .map(|_| Message::CaptureTick),
             );
         }
+        if self.correcting.busy() {
+            subscriptions.push(
+                cosmic::iced::time::every(Duration::from_millis(300))
+                    .map(|_| Message::Correcting(crate::correcting::Msg::Tick)),
+            );
+        }
         // Ticks only while a resize is unsaved; one write and it is gone.
         if self
             .win_size
@@ -1390,7 +1401,13 @@ impl cosmic::Application for AppModel {
     }
 
     fn update(&mut self, message: Self::Message) -> Task<cosmic::Action<Self::Message>> {
+        // Corrections waiting for review stay on their words whatever the
+        // message does to the text; the pointer moving does nothing to it.
+        let edits = !matches!(message, Message::MouseMoved(_) | Message::AnimTick(_));
         let task = self.update_inner(message);
+        if edits {
+            self.follow_review();
+        }
         let mut tasks = vec![task];
         tasks.extend(self.image_loads());
         // Off COSMIC, libcosmic installs a fresh system theme at start-up
@@ -1425,6 +1442,7 @@ impl cosmic::Application for AppModel {
 
     fn on_app_exit(&mut self) -> Option<Self::Message> {
         self.close_current();
+        jjb_core::assist::shutdown();
         None
     }
 }
@@ -3164,6 +3182,8 @@ impl AppModel {
                     return load_proof();
                 }
             }
+
+            Message::Correcting(msg) => return self.correcting_update(msg),
 
             Message::ProofReady => {
                 // Nothing to store: the editors see `proof::ready()` flip
@@ -4953,6 +4973,33 @@ impl AppModel {
             );
         }
 
+        // The local model's corrections: lit while it reads or while some
+        // wait for a decision.
+        let (lit, ready) = self.correcting_button();
+        items.push(
+            widget::tooltip(
+                widget::button::custom(icon(DockIcon::Correct))
+                    .padding(ds.pad())
+                    .class(retro::row_class(p, lit))
+                    .on_press_maybe(
+                        (editable && ready)
+                            .then_some(Message::Correcting(crate::correcting::Msg::Toggle)),
+                    ),
+                retro::dim(
+                    p,
+                    if self.correcting.busy() {
+                        fl!("dock-correct-stop")
+                    } else if lit {
+                        fl!("dock-correct-waiting")
+                    } else {
+                        fl!("dock-correct")
+                    },
+                ),
+                widget::tooltip::Position::Top,
+            )
+            .into(),
+        );
+
         let row = widget::flex_row(items)
             .spacing(1)
             .align_items(Alignment::Center);
@@ -4967,7 +5014,8 @@ impl AppModel {
             .align_x(Alignment::Center)
         };
 
-        let mut dock = widget::column::with_capacity(2)
+        let mut dock = widget::column::with_capacity(3)
+            .push_maybe(self.correcting_strip(p))
             .push(pill(row.into()))
             .spacing(6)
             .width(Length::Fill);
@@ -6898,7 +6946,7 @@ impl AppModel {
         Arc::new(out)
     }
 
-    fn focus_editor(&self) -> Task<cosmic::Action<Message>> {
+    pub(crate) fn focus_editor(&self) -> Task<cosmic::Action<Message>> {
         // Through the shared Content, not a focus operation: an id-targeted
         // operation unfocuses every non-matching widget, and a stale id
         // (blocks rebuild, ids drift) turned that into the focused editor
@@ -7984,6 +8032,17 @@ impl AppModel {
         self.push_undo(snap);
     }
 
+    /// An undo step of its own before a rewrite from outside the editor.
+    pub(crate) fn checkpoint(&mut self) {
+        self.record(EditKind::Other);
+    }
+
+    /// The note has something to save.
+    pub(crate) fn touch(&mut self) {
+        self.dirty = true;
+        self.last_edit = Instant::now();
+    }
+
     /// Push a snapshot as an undo step (skipping an exact repeat).
     fn push_undo(&mut self, snap: Snapshot) {
         if self.undo.last().is_some_and(|last| last.body == snap.body) {
@@ -8639,6 +8698,7 @@ impl AppModel {
     }
 
     fn open_note(&mut self, id: &str) {
+        self.park_review();
         let Some(store) = self.store.as_mut() else {
             return;
         };
@@ -8658,6 +8718,7 @@ impl AppModel {
                 self.backlinks = store.backlinks(&note.title).unwrap_or_default();
                 self.current = Some(note);
                 self.dirty = false;
+                self.unpark_review();
             }
             Ok(None) => {
                 self.current = None;
@@ -8675,6 +8736,7 @@ impl AppModel {
         self.table_fill = None;
         self.table_sel = None;
         self.flush();
+        self.park_review();
         self.dragging = None;
         self.resizing = None;
         self.live_width = None;
@@ -8700,11 +8762,12 @@ impl AppModel {
             return;
         }
         self.dirty = false;
+        let body = self.body_to_save();
         let (Some(store), Some(note)) = (self.store.as_mut(), self.current.as_mut()) else {
             return;
         };
         let old_title = note.title.clone();
-        note.body = self.blocks.body();
+        note.body = body;
         if let Err(err) = store.save(note) {
             tracing::error!(%err, "saving note");
             self.save_error = Some(format!("{err:#}"));
@@ -8773,6 +8836,7 @@ impl AppModel {
                 text_editor::Action::SelectAll,
             )),
             Step::Dock => self.update(Message::ToggleDock),
+            Step::Correct(msg) => self.update(Message::Correcting(msg)),
             Step::Proof(want) => {
                 // Load synchronously: a screenshot wants the marks now.
                 jjb_core::proof::load();

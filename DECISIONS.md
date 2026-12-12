@@ -1717,3 +1717,33 @@ image breaks a heading mid-word when the column is under ~100 px.
   already set them apart. Lit states still use the row colour.
 - Medium icons are 16 px (was 17), the title bar's size; Large and WOW!
   are 24 and 32 (were 22 and 30), so strokes land on whole pixels.
+
+## 2026-12-13 — Corrections by a local language model
+
+- Asked for: a dock button that corrects spelling and grammar without
+  changing the words, with a small local model, corrections underlined in
+  purple and a tick box to accept them.
+- **Model: Qwen3.5 4B, Q4_K_M (2.7 GB, Apache 2.0).** Tried on 18 lines
+  of notes with mistakes and traps (slang, correct lines, tags, an
+  instruction in the text), on the CPU of a 7800X3D:
+  Qwen3.5 4B 14/18, 0.85 s a line; Gemma 4 E2B QAT 14/18, 0.42 s, but it
+  rewrote ("me and Dave was gonna" became "Dave and I were going to");
+  Qwen3.5 2B 12/18, 0.39 s; MiniCPM5 2B 5/18, mostly repeating the line.
+  Most of Qwen's misses were mistakes left alone, the right way to be wrong.
+- **The model proposes, `correct.rs` decides.** A prompt cannot promise
+  that words stay. The reply is diffed word by word and only corrections
+  of the same word, a closed list of small grammar words and punctuation
+  pass; negations, conjunctions, numbers and markdown never do. Cost: an
+  unlisted irregular form is refused. Add it to `FAMILIES`.
+- **Unaccepted corrections are not saved.** The note shows them, the file
+  keeps the original (`Review::original`), so a crash, a quit or another
+  machine never sees text nobody approved. Switching notes keeps the
+  review for the session; quitting drops it. Typing into a corrected word
+  settles it as the writer's own.
+- One line at a time: nothing long to lose track of, progress to show,
+  and a line edited meanwhile is simply skipped.
+- `llama-server` is started per run and stopped after it (4.5 GB of
+  memory while reading, none otherwise; it loads in about a second once
+  cached). Rejected: Ollama (a service to keep running), linking llama.cpp
+  (a C++ build in the core). It uses the GPU if the package was built for
+  it. The model sits in the data dir, never in the notes folder.

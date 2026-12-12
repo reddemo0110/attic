@@ -7,6 +7,18 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## Unreleased
 
 ### Added
+- **Correct spelling and grammar with AI, on your own computer.** A new
+  button at the end of the dock, an underlined A with a spark, reads the
+  open note and corrects its mistakes. Each correction gets a **purple
+  underline**, and a list above the dock shows what was there and what it
+  became. **Tick the box** to keep one, press **undo** to put your word
+  back, or use *keep all* / *undo all*; click a correction to jump to it.
+  Nothing is saved to the note until you tick it. It fixes mistakes and
+  leaves your words alone: every change is checked, and one that swaps a
+  word for another, drops a "not" or touches a number, tag, link or code
+  is thrown away. Australian English. Your notes never leave the
+  computer: the language model (Qwen3.5 4B) is downloaded once, 2.7 GB,
+  the first time you press the button, and needs the llama.cpp package.
 - **Ten light colour themes**, at the top of Options → **Colour Themes**
   (the section was called Colour). Each is built from a designer's
   colour card: Deep Water, Retro TV Glow, Ocean Breeze, Oxidized Iron,

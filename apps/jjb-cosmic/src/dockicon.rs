@@ -28,11 +28,12 @@ pub enum DockIcon {
     Plus,
     Image,
     Capture,
+    Correct,
 }
 
 impl DockIcon {
     #[cfg(test)]
-    const ALL: [DockIcon; 16] = [
+    const ALL: [DockIcon; 17] = [
         DockIcon::Bold,
         DockIcon::Italic,
         DockIcon::Mark,
@@ -49,6 +50,7 @@ impl DockIcon {
         DockIcon::Plus,
         DockIcon::Image,
         DockIcon::Capture,
+        DockIcon::Correct,
     ];
 
     /// The SVG body, in a 16 x 16 box.
@@ -98,6 +100,10 @@ impl DockIcon {
             }
             DockIcon::Image => {
                 r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 2h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/></g><path fill="currentColor" d="M4 12V10.5L6.5 7.5 9 10.2 10.2 9 12 10.8V12zM9 5h2v2H9z"/>"#
+            }
+            // An underlined letter with a spark: spelling, by the model.
+            DockIcon::Correct => {
+                r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M1.5 12L5 3L8.5 12M2.8 9h4.4"/></g><path fill="currentColor" d="M1 14h9v2H1zM12 0.5C12.6 3.6 13 4.200 16 5 13 5.800 12.600 6.400 12 9.500 11.400 6.400 11 5.800 8 5 11 4.200 11.400 3.600 12 .5z"/>"#
             }
             DockIcon::Capture => {
                 r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4.5 10a3 3 0 0 1-.3-5.9 4 4 0 0 1 7.6.2A2.9 2.9 0 0 1 11.5 10M8 7v7M5.3 11.5L8 14.2 10.7 11.5"/></g>"#

@@ -10,9 +10,12 @@
 //! The pure modules (`markdown`, `table`) build everywhere, including for
 //! the browser; the rest needs the `full` feature (on by default).
 
+pub mod correct;
 pub mod markdown;
 pub mod table;
 
+#[cfg(feature = "full")]
+pub mod assist;
 #[cfg(feature = "full")]
 pub mod browser;
 #[cfg(feature = "full")]

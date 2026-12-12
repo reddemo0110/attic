@@ -743,6 +743,17 @@ impl<Message> Widget<Message, cosmic::Theme, cosmic::Renderer> for RichEditor<'_
             );
         }
 
+        // Corrections waiting to be accepted: purple, over the other two.
+        for r in &overlays.review {
+            renderer.fill_quad(
+                Quad {
+                    bounds: at(r),
+                    ..Quad::default()
+                },
+                Background::Color(crate::correcting::purple(p)),
+            );
+        }
+
         // On top of the glyphs: strikes, task boxes with their mark, bullets.
         for (r, c) in &overlays.strikes {
             let color = c.map_or(p.fg.scale_alpha(0.6), |c| {
