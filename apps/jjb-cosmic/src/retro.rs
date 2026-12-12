@@ -2180,9 +2180,10 @@ impl DockSize {
     pub fn icon(self) -> f32 {
         match self {
             DockSize::Small => 14.0,
-            DockSize::Medium => 17.0,
-            DockSize::Large => 22.0,
-            DockSize::Wow => 30.0,
+            // The title bar's icon size.
+            DockSize::Medium => 16.0,
+            DockSize::Large => 24.0,
+            DockSize::Wow => 32.0,
         }
     }
 

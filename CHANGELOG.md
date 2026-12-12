@@ -88,6 +88,11 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - **COSMIC launcher plugin**: type `note ` in the launcher to search notes.
 
 ### Changed
+- **The dock's icons now match the ones in the title bar**: the same solid,
+  chunky style, the same size and one colour throughout, where they used
+  to mix thin outlines, filled shapes and accent-coloured buttons. The
+  dock no longer changes with Options → **Icon**; that choice is for
+  your folders. Large and WOW! docks draw their icons slightly bigger.
 - **On GNOME, Attic's title bar and menus now look like GNOME's own apps.**
   The minimize, maximize and close buttons are GNOME's round grey buttons
   instead of flat icons tinted in the accent colour, and they follow

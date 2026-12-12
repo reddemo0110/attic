@@ -4833,8 +4833,8 @@ impl AppModel {
                 .padding([0, 1])
         };
         let ds = self.dock_size;
-        let icon = |i: DockIcon, colour: cosmic::iced::Color| {
-            widget::svg(i.handle(self.icon_set, colour))
+        let icon = |i: DockIcon| {
+            widget::svg(i.handle(p.fg))
                 .width(ds.icon())
                 .height(ds.icon())
         };
@@ -4843,7 +4843,7 @@ impl AppModel {
         let mut items: Vec<Element<'a, Message>> = Vec::with_capacity(16);
 
         for format in Format::ALL {
-            let button = widget::button::custom(icon(format.icon(), p.fg))
+            let button = widget::button::custom(icon(format.icon()))
                 .padding(ds.pad())
                 .class(retro::row_class(p, false))
                 .on_press_maybe(editable.then_some(Message::Format(format)));
@@ -4863,7 +4863,7 @@ impl AppModel {
         items.push(divider().into());
         items.push(
             widget::tooltip(
-                widget::button::custom(icon(DockIcon::Plus, p.accent))
+                widget::button::custom(icon(DockIcon::Plus))
                     .padding(ds.pad())
                     .class(retro::row_class(p, self.dock_open))
                     .on_press(Message::ToggleDock),
@@ -4875,7 +4875,7 @@ impl AppModel {
 
         items.push(
             widget::tooltip(
-                widget::button::custom(icon(DockIcon::Image, p.accent))
+                widget::button::custom(icon(DockIcon::Image))
                     .padding(ds.pad())
                     .class(retro::row_class(p, false))
                     .on_press_maybe(editable.then_some(Message::PickImage)),
@@ -4894,7 +4894,7 @@ impl AppModel {
             self.core.window.show_context && self.context_page == ContextPage::Capture;
         items.push(
             widget::tooltip(
-                widget::button::custom(icon(DockIcon::Capture, p.accent))
+                widget::button::custom(icon(DockIcon::Capture))
                     .padding(ds.pad())
                     .class(retro::row_class(p, capture_open || self.capture_running()))
                     .on_press(Message::ToggleContextPage(ContextPage::Capture)),

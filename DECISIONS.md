@@ -1701,3 +1701,19 @@ image breaks a heading mid-word when the column is under ~100 px.
 - The menu bar itself stays: libadwaita apps use one primary (☰) menu
   instead, but moving File/Edit/Format/View into it changes how the app
   is used, so it is a separate decision.
+
+## 2026-12-13 — Dock icons match the title bar, not the folders
+
+- Asked for: the dock and the title bar's icons should be in harmony.
+  This reverses the 2026-09-26 rule that the dock wears the folder icon
+  set; Options → Icon now only dresses folders. `tools/dock_icons.py`
+  and its seven generated sets are gone.
+- `dockicon.rs` is one hand-drawn set in the grammar the title bar's
+  symbolic icons share: 16 px grid, solid 2 px strokes, one colour.
+  Rejected: looking the icons up in the desktop's icon theme. Adwaita has
+  no drawing for headings, code, highlight, quote or table, and draws bold
+  and italic as two nearly identical letters a.
+- `+`, picture and capture lost their accent colour; the dividers
+  already set them apart. Lit states still use the row colour.
+- Medium icons are 16 px (was 17), the title bar's size; Large and WOW!
+  are 24 and 32 (were 22 and 30), so strokes land on whole pixels.
