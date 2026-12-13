@@ -1747,3 +1747,20 @@ image breaks a heading mid-word when the column is under ~100 px.
   cached). Rejected: Ollama (a service to keep running), linking llama.cpp
   (a C++ build in the core). It uses the GPU if the package was built for
   it. The model sits in the data dir, never in the notes folder.
+- The review list wears the menus' typeface and 32 px rows and the dock's
+  icons, hover and width (`DockSize::pill_width`). It keeps its height
+  while corrections are decided, so the next one moves up under the
+  pointer; shrinking put "Undo all" there instead.
+
+## 2026-12-13 — Corrections: more mistakes caught
+
+- "So their is this thing that I always lovve" kept its "their": the
+  model had answered "there's", and the guard took that for another word.
+  The guard now knows contractions (`contracts`), but only as part of
+  putting a mistake right: "there is" → "there's" on its own is style and
+  is refused (`restyled`). A word moved one place ("would of not" →
+  "would not have") is one change, not two halves.
+- The prompt names the usual mix-ups and comes with four worked examples.
+  On 38 lines, through the guard: 32 right, from 22 of 36 for the bare model
+  with the old prompt (two lines were added later). No slower: 0.83 s a
+  line. Reading each line twice gained nothing for twice the time.

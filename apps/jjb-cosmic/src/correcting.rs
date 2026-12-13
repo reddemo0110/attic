@@ -5,7 +5,8 @@
 //! correction is ticked or put back. What the model may change is the
 //! core's business (`jjb_core::correct`), running it `jjb_core::assist`.
 
-use crate::app::{AppModel, Message};
+use crate::app::{AppModel, Message, ScrollArea};
+use crate::dockicon::DockIcon;
 use crate::fl;
 use crate::retro::{self, Palette};
 use cosmic::iced::{Alignment, Length, Task};
@@ -27,6 +28,9 @@ pub fn purple(p: &Palette) -> cosmic::iced::Color {
         cosmic::iced::Color::from_rgb(0.72, 0.48, 1.0)
     }
 }
+
+/// Height of a row in the review list: a menu item's.
+const ROW: f32 = 32.0;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Msg {
@@ -69,6 +73,10 @@ pub struct Correcting {
     stop: Arc<AtomicBool>,
     /// The corrections waiting in the open note, and that note's id.
     review: Option<(String, Review)>,
+    /// How many there were when the list came up. The list keeps that
+    /// height: were it to shrink, "Undo all" would slide under a pointer
+    /// clicking its way through the undo arrows.
+    listed: usize,
     /// Those of notes left before everything was decided, by note id.
     parked: HashMap<String, Review>,
 }
@@ -156,6 +164,7 @@ impl AppModel {
             && review.original() == note.body
         {
             self.blocks = crate::blocks::Blocks::from_body(review.body());
+            self.correcting.listed = review.fixes().len();
             self.correcting.review = Some((id, review));
             self.follow_review();
         }
@@ -282,6 +291,7 @@ impl AppModel {
         }
         self.checkpoint();
         self.blocks.replace_body(review.body());
+        self.correcting.listed = review.fixes().len();
         self.correcting.review = Some((id, review));
         self.follow_review();
     }
@@ -309,20 +319,46 @@ impl AppModel {
     /// The strip above the dock: progress, a message, or the corrections
     /// to go through.
     pub fn correcting_strip<'a>(&'a self, p: &Palette) -> Option<Element<'a, Message>> {
+        // Dressed like its neighbours: the menus' typeface and row height,
+        // the dock's icons, hover and outline.
+        let fg = p.fg;
+        let dim = p.dim;
         let msg = |m: Msg| Message::Correcting(m);
-        let button = |label: String, m: Msg| {
+        let body = |s: String, colour: cosmic::iced::Color| {
+            widget::text::body(s).class(cosmic::theme::Text::Color(colour))
+        };
+        let icon = |i: DockIcon| widget::svg(i.handle(fg)).width(16).height(16);
+        let tip = |el: Element<'a, Message>, label: String| {
+            widget::tooltip(el, retro::dim(p, label), widget::tooltip::Position::Top)
+        };
+        let icon_button = |i: DockIcon, m: Msg| {
+            widget::button::custom(icon(i))
+                .padding(6)
+                .class(retro::row_class(p, false))
+                .on_press(msg(m))
+        };
+        let button = |label: String, i: Option<DockIcon>, m: Msg| {
+            let label = body(label, fg).wrapping(cosmic::iced::widget::text::Wrapping::None);
             widget::button::custom(
-                retro::text(p, label).wrapping(cosmic::iced::widget::text::Wrapping::None),
+                widget::row::with_capacity(2)
+                    .push_maybe(i.map(icon))
+                    .push(label)
+                    .spacing(8)
+                    .align_y(Alignment::Center),
             )
-            .padding([3, 8])
+            .padding([4, 8])
             .class(retro::row_class(p, false))
             .on_press(msg(m))
         };
         let line = |text: String, buttons: Vec<Element<'a, Message>>| {
             widget::row::with_capacity(3)
-                .push(retro::text(p, text).width(Length::Fill))
+                .push(
+                    widget::container(body(text, fg))
+                        .padding([6, 6])
+                        .width(Length::Fill),
+                )
                 .extend(buttons)
-                .spacing(6)
+                .spacing(2)
                 .align_y(Alignment::Center)
         };
         let content: Element<'a, Message> = match &self.correcting.job {
@@ -336,14 +372,14 @@ impl AppModel {
                 } else {
                     fl!("correct-reading", n = n, of = of)
                 };
-                line(text, vec![button(fl!("correct-stop"), Msg::Toggle).into()]).into()
+                line(text, vec![button(fl!("correct-stop"), None, Msg::Toggle).into()]).into()
             }
             Job::Downloading(done) => {
                 let done = done.load(Ordering::Relaxed);
                 let percent = done * 100 / assist::MODEL_BYTES;
                 line(
                     fl!("correct-downloading", percent = percent),
-                    vec![button(fl!("correct-stop"), Msg::Toggle).into()],
+                    vec![button(fl!("correct-stop"), None, Msg::Toggle).into()],
                 )
                 .into()
             }
@@ -354,78 +390,93 @@ impl AppModel {
                     size = format!("{:.1}", assist::MODEL_BYTES as f64 / 1e9)
                 ),
                 vec![
-                    button(fl!("correct-download"), Msg::Download).into(),
-                    button(fl!("correct-dismiss"), Msg::Dismiss).into(),
+                    button(fl!("correct-download"), None, Msg::Download).into(),
+                    button(fl!("correct-dismiss"), None, Msg::Dismiss).into(),
                 ],
             )
             .into(),
             Job::Needs(Missing::Server) => line(
                 fl!("correct-needs-server"),
-                vec![button(fl!("correct-dismiss"), Msg::Dismiss).into()],
+                vec![button(fl!("correct-dismiss"), None, Msg::Dismiss).into()],
             )
             .into(),
             Job::Notice(text) => line(
                 text.clone(),
-                vec![button(fl!("correct-dismiss"), Msg::Dismiss).into()],
+                vec![button(fl!("correct-dismiss"), None, Msg::Dismiss).into()],
             )
             .into(),
             Job::Idle => {
                 let review = self.review()?;
                 let count = review.fixes().len();
-                let mut rows = widget::column::with_capacity(count).spacing(2);
+                let mut rows = widget::column::with_capacity(count);
                 for (i, fix) in review.fixes().iter().enumerate() {
                     let change = widget::row::with_capacity(3)
-                        .push(retro::dim(p, crate::links::truncate(&fix.before, 40)).size(13))
-                        .push(retro::dim(p, "→").size(13))
-                        .push(
-                            retro::text(p, crate::links::truncate(review.after(fix), 40))
-                                .class(cosmic::theme::Text::Color(purple(p))),
-                        )
+                        .push(body(crate::links::truncate(&fix.before, 40), dim))
+                        .push(body("→".to_owned(), dim))
+                        .push(body(
+                            crate::links::truncate(review.after(fix), 40),
+                            purple(p),
+                        ))
                         .spacing(8);
                     rows = rows.push(
                         widget::row::with_capacity(3)
-                            .push(widget::tooltip(
-                                widget::checkbox(false)
-                                    .on_toggle(move |_| Message::Correcting(Msg::Accept(i))),
-                                retro::dim(p, fl!("correct-accept")),
-                                widget::tooltip::Position::Top,
+                            .push(tip(
+                                icon_button(DockIcon::Box, Msg::Accept(i)).into(),
+                                fl!("correct-accept"),
                             ))
                             .push(
                                 widget::button::custom(change)
-                                    .padding([3, 6])
+                                    .padding([4, 6])
                                     .width(Length::Fill)
                                     .class(retro::row_class(p, false))
                                     .on_press(msg(Msg::Show(i))),
                             )
-                            .push(button(fl!("correct-undo"), Msg::Undo(i)))
-                            .spacing(4)
+                            .push(tip(
+                                icon_button(DockIcon::Undo, Msg::Undo(i)).into(),
+                                fl!("correct-undo"),
+                            ))
+                            .spacing(2)
+                            .height(Length::Fixed(ROW))
                             .align_y(Alignment::Center),
                     );
                 }
-                // Five rows or so, then it scrolls.
-                let list = widget::scrollable(rows.padding([0, 12, 0, 0]));
-                let list = if count > 5 {
-                    list.height(Length::Fixed(150.0))
+                // More than fit: the last row in view is cut in half, and
+                // the arrows make room for the scrollbar.
+                let long = self.correcting.listed > 6;
+                let height = ROW * if long { 5.5 } else { self.correcting.listed as f32 };
+                let list: Element<'a, Message> = if long {
+                    self.hover_scroll(
+                        ScrollArea::Corrections,
+                        cosmic::iced::widget::scrollable(rows.padding([0, 12, 0, 0]))
+                            .height(Length::Fixed(height)),
+                    )
                 } else {
-                    list
+                    widget::container(rows).height(Length::Fixed(height)).into()
                 };
                 widget::column::with_capacity(2)
                     .push(line(
                         fl!("correct-review", n = count),
                         vec![
-                            button(fl!("correct-accept-all"), Msg::AcceptAll).into(),
-                            button(fl!("correct-undo-all"), Msg::UndoAll).into(),
+                            button(
+                                fl!("correct-accept-all"),
+                                Some(DockIcon::Todo),
+                                Msg::AcceptAll,
+                            )
+                            .into(),
+                            button(fl!("correct-undo-all"), Some(DockIcon::Undo), Msg::UndoAll)
+                                .into(),
                         ],
                     ))
                     .push(list)
-                    .spacing(6)
+                    .spacing(2)
                     .into()
             }
         };
         Some(
             widget::container(content)
-                .padding([8, 12])
-                .max_width(620.0)
+                .padding(6)
+                // As wide as the dock below it, within reason.
+                .max_width(self.dock_size.pill_width().clamp(460.0, 800.0))
                 .class(retro::dock_class(p))
                 .apply(widget::container)
                 .width(Length::Fill)

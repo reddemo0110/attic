@@ -29,11 +29,14 @@ pub enum DockIcon {
     Image,
     Capture,
     Correct,
+    /// An empty tick box, and putting something back: the review list.
+    Box,
+    Undo,
 }
 
 impl DockIcon {
     #[cfg(test)]
-    const ALL: [DockIcon; 17] = [
+    const ALL: [DockIcon; 19] = [
         DockIcon::Bold,
         DockIcon::Italic,
         DockIcon::Mark,
@@ -51,6 +54,8 @@ impl DockIcon {
         DockIcon::Image,
         DockIcon::Capture,
         DockIcon::Correct,
+        DockIcon::Box,
+        DockIcon::Undo,
     ];
 
     /// The SVG body, in a 16 x 16 box.
@@ -82,6 +87,12 @@ impl DockIcon {
             }
             DockIcon::Todo => {
                 r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 2h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1zM5 8l2.2 2.2L11 6.2"/></g>"#
+            }
+            DockIcon::Box => {
+                r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M3 2h10a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1z"/></g>"#
+            }
+            DockIcon::Undo => {
+                r#"<g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 2L3 5l3 3M3 5h6.5a3.500 3.500 0 0 1 0 7.500H5"/></g>"#
             }
             DockIcon::Quote => {
                 r#"<path fill="currentColor" d="M1 3h6v5.5C7 11 5.5 12.6 2.5 13v-2C4 10.7 4.7 10 4.8 9H1zM9 3h6v5.5c0 2.5-1.5 4.1-4.5 4.5v-2c1.5-.3 2.2-1 2.3-2H9z"/>"#

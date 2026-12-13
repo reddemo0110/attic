@@ -11,8 +11,12 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   button at the end of the dock, an underlined A with a spark, reads the
   open note and corrects its mistakes. Each correction gets a **purple
   underline**, and a list above the dock shows what was there and what it
-  became. **Tick the box** to keep one, press **undo** to put your word
-  back, or use *keep all* / *undo all*; click a correction to jump to it.
+  became. **Tick the box** to keep one, press the **undo arrow** to put
+  your word back, or use *Keep all* / *Undo all*; click a correction to
+  jump to it. The list wears the menus' typeface and the dock's icons,
+  and lines up with the dock at any of its sizes but WOW!.
+  While it starts it says so: the model is local and private, and nothing
+  is shared online.
   Nothing is saved to the note until you tick it. It fixes mistakes and
   leaves your words alone: every change is checked, and one that swaps a
   word for another, drops a "not" or touches a number, tag, link or code

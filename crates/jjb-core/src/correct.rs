@@ -201,6 +201,24 @@ fn hunks(a: &[&str], b: &[&str]) -> Vec<(Range<usize>, Range<usize>)> {
     out
 }
 
+/// A word taken out here and one put in right beside it are one change
+/// ("would of not" → "would not have"): half of it makes no sense alone.
+fn joined(hunks: Vec<(Range<usize>, Range<usize>)>) -> Vec<(Range<usize>, Range<usize>)> {
+    let mut out: Vec<(Range<usize>, Range<usize>)> = Vec::new();
+    for (a, b) in hunks {
+        if let Some((la, lb)) = out.last_mut()
+            && a.start - la.end == 1
+            && ((lb.is_empty() && a.is_empty()) || (la.is_empty() && b.is_empty()))
+        {
+            la.end = a.end;
+            lb.end = b.end;
+        } else {
+            out.push((a, b));
+        }
+    }
+    out
+}
+
 /// Longest line compared; beyond it the table above gets silly.
 const MAX_TOKENS: usize = 1500;
 
@@ -220,7 +238,7 @@ pub fn edits(line: &str, reply: &str, known: &dyn Fn(&str) -> bool) -> Vec<Edit>
     let b: Vec<&str> = tb.iter().map(|t| t.text(reply)).collect();
     let off_limits = protected(line);
     let mut out: Vec<Edit> = Vec::new();
-    for (mut ra, mut rb) in hunks(&a, &b) {
+    for (mut ra, mut rb) in joined(hunks(&a, &b)) {
         let old: Vec<&Token> = ta[ra.clone()].iter().collect();
         let new: Vec<&Token> = tb[rb.clone()].iter().collect();
         if !allowed(&old, line, &new, reply, known) {
@@ -378,6 +396,10 @@ fn allowed(
     if !marks_ok(old, line) || !marks_ok(new, reply) {
         return false;
     }
+    // "hehe.." trails off on purpose.
+    if new.is_empty() && old.iter().all(|t| t.text(line) == ".") {
+        return false;
+    }
     let plain = |ts: &[&Token], s: &str| -> Vec<String> {
         ts.iter()
             .filter(|t| t.word)
@@ -400,14 +422,24 @@ fn pairs_up(old: &[String], new: &[String], known: &dyn Fn(&str) -> bool) -> boo
     match (old.split_first(), new.split_first()) {
         (None, None) => return true,
         (Some((o, os)), Some((n, ns))) => {
+            if os.first().is_some_and(|o2| restyled(o, o2, n))
+                || ns.first().is_some_and(|n2| restyled(n, n2, o))
+            {
+                return false;
+            }
             if same_word(o, n, known) && pairs_up(os, ns, known) {
                 return true;
             }
-            // "could of" → "could've".
+            // "their is" → "there's", "could of" → "could've", and back.
             if let Some((o2, rest)) = os.split_first()
-                && (o2 == "of" || o2 == "have")
-                && *n == format!("{o}ve")
+                && contracts(o, o2, n, known)
                 && pairs_up(rest, ns, known)
+            {
+                return true;
+            }
+            if let Some((n2, rest)) = ns.split_first()
+                && contracts(n, n2, o, known)
+                && pairs_up(os, rest, known)
             {
                 return true;
             }
@@ -435,6 +467,37 @@ fn pairs_up(old: &[String], new: &[String], known: &dyn Fn(&str) -> bool) -> boo
         || new
             .split_first()
             .is_some_and(|(n, ns)| small(n) && pairs_up(old, ns, known))
+}
+
+/// What an ending after an apostrophe can stand for.
+const CONTRACTIONS: &[(&str, &[&str])] = &[
+    ("s", &["is", "has"]),
+    ("re", &["are", "were"]),
+    ("ve", &["have", "of"]),
+    ("d", &["would", "had"]),
+    ("ll", &["will"]),
+    ("m", &["am"]),
+];
+
+/// `first second` and `short` say the same, and both are right.
+fn restyled(first: &str, second: &str, short: &str) -> bool {
+    second != "of"
+        && CONTRACTIONS.iter().any(|(ending, words)| {
+            words.contains(&second) && short.strip_suffix(ending) == Some(first)
+        })
+}
+
+/// Whether `short` is `first` and `second` run together ("there", "is" and
+/// "theres") with a mistake put right on the way. Shortening two words that
+/// were fine is a matter of style, and not ours.
+fn contracts(first: &str, second: &str, short: &str, known: &dyn Fn(&str) -> bool) -> bool {
+    CONTRACTIONS.iter().any(|(ending, words)| {
+        short.strip_suffix(ending).is_some_and(|stem| {
+            words.contains(&second)
+                && (second == "of" || stem != first)
+                && same_word(first, stem, known)
+        })
+    })
 }
 
 fn same_word(old: &str, new: &str, known: &dyn Fn(&str) -> bool) -> bool {
@@ -738,6 +801,9 @@ mod tests {
         );
         takes("I could of went", "I could have gone");
         takes("I could of gone", "I could've gone");
+        takes("So their is this thing", "So there's this thing");
+        takes("So their is this thing", "So there is this thing");
+        takes("would of not been", "would not have been");
         takes("for a an refund", "for a refund");
         takes("me and Dave was late", "me and Dave were late");
         takes("we stoped alot", "we stopped a lot");
@@ -756,6 +822,10 @@ mod tests {
         refuses("he said", "she said");
         refuses("Nice day", "Nice day, and I hope yours was lovely too");
         refuses("one line", "one line\nand another");
+        refuses("so far, hehe..", "so far, hehe.");
+        refuses("there is a thing", "there's a thing");
+        refuses("I could have gone", "I could've gone");
+        refuses("me and Dave went", "Dave and I went");
     }
 
     #[test]
@@ -764,6 +834,12 @@ mod tests {
             run("I recieved a big box", "I received a large box"),
             "I received a big box"
         );
+    }
+
+    #[test]
+    fn a_word_that_moves_is_one_change() {
+        let found = edits("would of not been", "would not have been", &|_| true);
+        assert_eq!(found.len(), 1);
     }
 
     #[test]

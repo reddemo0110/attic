@@ -92,7 +92,7 @@ pub struct AppModel {
     font_size: u16,
     sidebar_size: u16,
     list_size: u16,
-    dock_size: retro::DockSize,
+    pub(crate) dock_size: retro::DockSize,
     /// What a finished task shows inside its brackets.
     task_marker: String,
     /// Maximum width of the note text column.
@@ -4499,7 +4499,7 @@ impl AppModel {
     }
 
     /// Wrap a scrollable so its bar appears on hover and hides otherwise.
-    fn hover_scroll<'a>(
+    pub(crate) fn hover_scroll<'a>(
         &self,
         area: ScrollArea,
         s: cosmic::iced::widget::Scrollable<'a, Message, cosmic::Theme, cosmic::Renderer>,
@@ -9785,6 +9785,7 @@ pub enum ScrollArea {
     Options,
     Picker,
     Backlinks,
+    Corrections,
 }
 
 /// A sidebar entry (a tag subtree or a spacer) being dragged to a new spot.

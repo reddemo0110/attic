@@ -2197,6 +2197,13 @@ impl DockSize {
         }
     }
 
+    /// Width of the whole pill on one row, near enough for the review
+    /// panel above it to line up: 19 buttons a pixel apart, two dividers.
+    pub fn pill_width(self) -> f32 {
+        let button = self.icon() + 2.0 * f32::from(self.pad()[1]);
+        19.0 * button + 2.0 * 9.0 + 20.0 + 2.0 * f32::from(self.pill()[1])
+    }
+
     /// Pill padding [vertical, horizontal].
     pub fn pill(self) -> [u16; 2] {
         match self {

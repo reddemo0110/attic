@@ -46,22 +46,22 @@ note-duplicate = duplicate
 dock-correct = Correct spelling and grammar (AI, on this computer)
 dock-correct-stop = Stop correcting
 dock-correct-waiting = Corrections are waiting for your review
-correct-starting = Starting the language model…
+correct-starting = Starting local private language model, nothing is shared online…
 correct-reading = Read { $n } of { $of } lines…
-correct-stop = stop
+correct-stop = Stop
 correct-nothing = Nothing to correct.
 correct-failed = Could not correct this note: { $why }
 correct-review = { $n ->
     [one] 1 correction. Tick it to keep it.
    *[other] { $n } corrections. Tick the ones to keep.
 }
-correct-accept = keep this correction
-correct-undo = undo
-correct-accept-all = keep all
-correct-undo-all = undo all
-correct-dismiss = close
+correct-accept = Keep this correction
+correct-undo = Undo: put my word back
+correct-accept-all = Keep all
+correct-undo-all = Undo all
+correct-dismiss = Close
 correct-needs-model = Corrections are made on this computer by a small language model, { $name }. It has to be downloaded once ({ $size } GB).
-correct-download = download
+correct-download = Download
 correct-downloading = Downloading the language model: { $percent } %
 correct-download-failed = The download did not work: { $why }
 correct-needs-server = Corrections need llama.cpp, which is not installed. Install the “llama-cpp” package (the program is called llama-server), then try again.
