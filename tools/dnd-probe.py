@@ -22,7 +22,9 @@ def phase(msg):
 # A SIGTERM from `timeout` must still run the cleanup below.
 signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt()))
 from gi.repository import Gio, GLib
+import private_runtime
 S = os.path.dirname(os.path.abspath(__file__))  # dnd-source.py lives beside this file
+runtime = private_runtime.enter()
 bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
 addr = bus.stdout.readline().decode().strip()
 mlog = tempfile.NamedTemporaryFile(prefix="probe-mutter-", suffix=".log", delete=False)
@@ -123,3 +125,4 @@ finally:
         except Exception:
             try: os.killpg(d.pid, 9)
             except Exception: pass
+    private_runtime.remove(runtime)

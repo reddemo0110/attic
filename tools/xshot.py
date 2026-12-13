@@ -24,6 +24,7 @@ which is why this exists. See src/debug_script.rs for the step language.
 import argparse, os, subprocess, sys, time
 from Xlib import X, XK, display
 from PIL import Image
+import private_runtime
 
 class _Timeout(Exception):
     pass
@@ -120,6 +121,7 @@ def main():
     mutter = None
     bus = None
     bus_addr = None
+    runtime = None
     if args.nested:
         import glob, re, tempfile
         # A run cut short (a timeout, Ctrl-C) can leave its mutter behind,
@@ -127,6 +129,7 @@ def main():
         # (The bracket keeps the pattern from matching a shell that quotes it.)
         subprocess.run(["pkill", "-9", "-f", "mutter --headles[s] .*--wayland-display xshot-"],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)
+        runtime = private_runtime.enter()
         # A private session bus for mutter: its RemoteDesktop service is how
         # we move the pointer, and nothing of ours lands on the real one.
         bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1"],
@@ -137,7 +140,6 @@ def main():
         name = f"xshot-{os.getpid()}"
         # Its Xwayland takes a cookie from a fresh .mutter-Xwaylandauth.*
         # in the runtime dir; whichever appears after launch is ours.
-        runtime = os.environ.get("XDG_RUNTIME_DIR", "/tmp")
         auth_pat = os.path.join(runtime, ".mutter-Xwaylandauth.*")
         auth_before = set(glob.glob(auth_pat))
         mutter = subprocess.Popen(
@@ -155,6 +157,7 @@ def main():
             print("nested mutter did not come up, see", mlog.name, file=sys.stderr)
             os.killpg(mutter.pid, 15)
             os.killpg(bus.pid, 15)
+            private_runtime.remove(runtime)
             return 1
         for _ in range(50):
             new_auth = sorted(set(glob.glob(auth_pat)) - auth_before, key=os.path.getmtime)
@@ -341,6 +344,8 @@ def main():
                     os.killpg(daemon.pid, 9)
                 except Exception:
                     pass
+        if runtime and not args.keep:
+            private_runtime.remove(runtime)
 
 if __name__ == "__main__":
     sys.exit(main())

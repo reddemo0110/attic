@@ -173,6 +173,8 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   where `--click` and `--key` are safe; menus and popovers can be captured.
 - `tools/dnd-probe.py` reproduces a file-manager drag into the app and
   prints the Wayland protocol exchange.
+- Both give their private desktop a runtime folder of its own. Running them
+  used to stop Flatpak apps from opening until the next login.
 
 ## 0.1.0 — 2026-09-26
 

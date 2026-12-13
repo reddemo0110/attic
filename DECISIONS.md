@@ -1802,3 +1802,13 @@ image breaks a heading mid-word when the column is under ~100 px.
   (`set_keyboard_nav(false)`) and taken in as `Message::KeyboardNav`,
   which does all the same but that.
 - The size of a fullscreen window is no longer saved as the launch size.
+
+## 2026-12-13 — Test desktops get their own runtime dir
+
+- `xshot.py --nested` and `dnd-probe.py` had a private bus but the session's
+  `XDG_RUNTIME_DIR`. That bus starts its own document portal, which mounts
+  `doc` there and unmounts it on exit, taking the session's mount with it:
+  every Flatpak then failed with "bwrap: Can't find source path …/doc/by-app".
+  `systemctl --user restart xdg-document-portal` repairs a session.
+- `tools/private_runtime.py` makes the dir and removes it, but never while
+  something is mounted in it: those mounts lead to real files.

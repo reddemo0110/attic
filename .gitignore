@@ -16,3 +16,4 @@ debian/*
 design/*-direction.html
 design/preview_*.html
 design/images/*-framing.html
+__pycache__/
