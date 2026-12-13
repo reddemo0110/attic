@@ -106,8 +106,10 @@ files) and `build.rs` live in `apps/jjb-cosmic/`.
   word, small grammar words and punctuation (`FAMILIES`, `SMALL`);
   `Review` holds the fixes waiting for the writer, follows them through
   edits (`follow`) and gives the text without them (`original`).
-- `src/assist.rs` (core) — runs the model: `llama-server` from `PATH`, per
-  run, loopback + a one-off key; the model's download and checksum.
+- `src/assist.rs` (core) — runs the model: `llama-server` from `PATH` if
+  recent enough, else Attic's own in `<data dir>/llama.cpp`, per run,
+  loopback + a one-off key; the pinned downloads of both and their
+  checksums (`engine_probe` tries the 24 MB one).
   `JJB_MODEL=<gguf>` points at a model elsewhere (the harness needs it);
   `cargo test -p jjb-core model_probe -- --ignored --nocapture` tries it.
 - `src/correcting.rs` (app) — the dock button, the review strip, and the

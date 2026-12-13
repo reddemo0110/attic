@@ -1764,3 +1764,20 @@ image breaks a heading mid-word when the column is under ~100 px.
   On 38 lines, through the guard: 32 right, from 22 of 36 for the bare model
   with the old prompt (two lines were added later). No slower: 0.83 s a
   line. Reading each line twice gained nothing for twice the time.
+
+## 2026-12-13 — llama.cpp comes with the model
+
+- Attic fetches llama.cpp as well as the model, so corrections need no
+  package. It is the project's own release b12977, pinned and checked
+  against the checksum published with it: the same commit the model was
+  tested with. It goes to `<data dir>/llama.cpp/b12977`, and only after
+  `--version` has run there. Tried in a Fedora 44 container.
+- A `llama-server` on the `PATH` still wins if its build is at least that
+  one, since a distribution's may use the graphics card. Fedora 44 packages
+  b6153, from before this model existed, so an older one is passed over.
+- The processor-only build, 24 MB: it runs on any x86-64 or ARM Linux with
+  glibc 2.34. The graphics builds are bigger and depend on drivers.
+- Neither updates itself. To move on, change `ENGINE_BUILD` and `ENGINE`
+  (and run `engine_probe`); the old folder is removed after the new one runs.
+- Windows has a zip in the same release; `ENGINE` is `None` there until the
+  Windows app needs it.

@@ -59,10 +59,12 @@ enum Job {
         note: String,
         progress: Arc<(AtomicUsize, AtomicUsize)>,
     },
-    Downloading(Arc<AtomicU64>),
+    /// Bytes so far, of how many.
+    Downloading(Arc<AtomicU64>, u64),
     /// Something to say, until dismissed.
     Notice(String),
-    Needs(Missing),
+    /// Something is missing, and how many bytes fetching it takes.
+    Needs(Missing, u64),
 }
 
 #[derive(Default)]
@@ -83,7 +85,7 @@ pub struct Correcting {
 
 impl Correcting {
     pub fn busy(&self) -> bool {
-        matches!(self.job, Job::Reading { .. } | Job::Downloading(_))
+        matches!(self.job, Job::Reading { .. } | Job::Downloading(..))
     }
 
     fn halt(&mut self) {
@@ -179,7 +181,10 @@ impl AppModel {
             Msg::Download => {
                 self.correcting.halt();
                 let done = Arc::new(AtomicU64::new(0));
-                self.correcting.job = Job::Downloading(Arc::clone(&done));
+                self.correcting.job = Job::Downloading(
+                    Arc::clone(&done),
+                    assist::download_size(&data_dir()).max(1),
+                );
                 let stop = Arc::new(AtomicBool::new(false));
                 self.correcting.stop = Arc::clone(&stop);
                 let run = self.correcting.run;
@@ -250,7 +255,7 @@ impl AppModel {
         };
         let id = note.id.clone();
         if let Some(what) = assist::missing(&data_dir()) {
-            self.correcting.job = Job::Needs(what);
+            self.correcting.job = Job::Needs(what, assist::download_size(&data_dir()));
             return Task::none();
         }
         self.correcting.halt();
@@ -374,20 +379,20 @@ impl AppModel {
                 };
                 line(text, vec![button(fl!("correct-stop"), None, Msg::Toggle).into()]).into()
             }
-            Job::Downloading(done) => {
+            Job::Downloading(done, size) => {
                 let done = done.load(Ordering::Relaxed);
-                let percent = done * 100 / assist::MODEL_BYTES;
+                let percent = done * 100 / size;
                 line(
                     fl!("correct-downloading", percent = percent),
                     vec![button(fl!("correct-stop"), None, Msg::Toggle).into()],
                 )
                 .into()
             }
-            Job::Needs(Missing::Model) => line(
+            Job::Needs(Missing::Model, size) => line(
                 fl!(
                     "correct-needs-model",
                     name = assist::MODEL_NAME,
-                    size = format!("{:.1}", assist::MODEL_BYTES as f64 / 1e9)
+                    size = format!("{:.1}", *size as f64 / 1e9)
                 ),
                 vec![
                     button(fl!("correct-download"), None, Msg::Download).into(),
@@ -395,7 +400,18 @@ impl AppModel {
                 ],
             )
             .into(),
-            Job::Needs(Missing::Server) => line(
+            Job::Needs(Missing::Engine, size) => line(
+                fl!(
+                    "correct-needs-engine",
+                    size = size.div_ceil(1_000_000)
+                ),
+                vec![
+                    button(fl!("correct-download"), None, Msg::Download).into(),
+                    button(fl!("correct-dismiss"), None, Msg::Dismiss).into(),
+                ],
+            )
+            .into(),
+            Job::Needs(Missing::Server, _) => line(
                 fl!("correct-needs-server"),
                 vec![button(fl!("correct-dismiss"), None, Msg::Dismiss).into()],
             )

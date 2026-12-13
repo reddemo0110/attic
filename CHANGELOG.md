@@ -22,7 +22,8 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   word for another, drops a "not" or touches a number, tag, link or code
   is thrown away. Australian English. Your notes never leave the
   computer: the language model (Qwen3.5 4B) is downloaded once, 2.7 GB,
-  the first time you press the button, and needs the llama.cpp package.
+  the first time you press the button. llama.cpp, the program that runs
+  it, comes with that download if your computer has none or too old a one.
 - **Ten light colour themes**, at the top of Options → **Colour Themes**
   (the section was called Colour). Each is built from a designer's
   colour card: Deep Water, Retro TV Glow, Ocean Breeze, Oxidized Iron,
