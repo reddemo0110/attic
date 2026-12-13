@@ -7667,7 +7667,7 @@ impl AppModel {
             .file_stem()
             .and_then(|s| s.to_str())
             .unwrap_or("image")
-            .to_owned();
+            .replace(['[', ']'], "");
         // New pictures arrive plain, across the text column; the retro
         // frames are a choice made per picture in its menu. (`Box` stays
         // the format's default so bare lines in older notes keep theirs.)

@@ -139,6 +139,9 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   staying COSMIC blue.
 
 ### Fixed
+- **Pictures with brackets in their name**, like `Photo (Edited).jpg`,
+  showed up as a line of text instead of the picture. They work now, and
+  notes that already have such a line show the picture again.
 - **Selecting across pictures.** A selection used to stop at the first
   picture, link card, divider or table, because the text on either side
   of it was a separate editor. Now a drag carries on through them into

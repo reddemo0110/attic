@@ -254,7 +254,7 @@ fn scan_inline(line: &str, start: usize, base: Option<Kind>, spans: &mut Vec<Spa
             b'[' => {
                 if let Some(close) = line[i + 1..].find(']').map(|r| r + i + 1)
                     && bytes.get(close + 1) == Some(&b'(')
-                    && let Some(end) = line[close + 2..].find(')').map(|r| r + close + 2)
+                    && let Some(end) = address_end(&line[close + 2..]).map(|r| r + close + 2)
                 {
                     push(spans, &mut gap_start, i, i + 1, Kind::Marker);
                     push(spans, &mut gap_start, i + 1, close, Kind::Link);
@@ -321,7 +321,7 @@ fn link_end(line: &str, start: usize) -> Option<usize> {
     if line.as_bytes().get(close + 1) != Some(&b'(') {
         return None;
     }
-    let end = line[close + 2..].find(')')? + close + 2;
+    let end = address_end(&line[close + 2..])? + close + 2;
     Some(end + 1)
 }
 
@@ -477,6 +477,22 @@ pub fn snap_to_words(line: &str, start: usize, end: usize) -> Range<usize> {
     a..b
 }
 
+/// Where a link's address ends: the `)` closing it, given the text after
+/// the `(`. The address may hold pairs of its own, as in
+/// `photo-(edited).jpg`; when they do not pair up, the first `)` ends it.
+pub fn address_end(after: &str) -> Option<usize> {
+    let mut depth = 0usize;
+    for (i, b) in after.bytes().enumerate() {
+        match b {
+            b'(' => depth += 1,
+            b')' if depth == 0 => return Some(i),
+            b')' => depth -= 1,
+            _ => {}
+        }
+    }
+    after.find(')')
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -537,6 +553,8 @@ mod tests {
             kinds("![alt](assets/a.png){frame=tint size=l} after"),
             vec![("![alt](assets/a.png){frame=tint size=l}", Kind::LinkUrl)]
         );
+        let edited = "![a (b)](assets/a-(edited).jpg){frame=plain}";
+        assert_eq!(kinds(edited), vec![(edited, Kind::LinkUrl)]);
     }
 
     #[test]

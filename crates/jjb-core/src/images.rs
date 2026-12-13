@@ -199,7 +199,7 @@ pub fn parse_line(text: &str) -> Option<ImageRef> {
     let close = rest.find("](")?;
     let alt = rest[..close].to_owned();
     let after = &rest[close + 2..];
-    let end = after.find(')')?;
+    let end = crate::markdown::address_end(after)?;
     let path = after[..end].trim().to_owned();
     if path.is_empty() || path.contains("://") {
         return None;
@@ -475,6 +475,8 @@ pub fn import_asset(notes_dir: &Path, src: &Path) -> Result<String> {
         .and_then(|s| s.to_str())
         .map(crate::note::slug_filename)
         .unwrap_or_else(|| "image".to_owned())
+        // They mean something in a markdown link.
+        .replace(['(', ')', '[', ']'], "")
         .replace(' ', "-")
         .to_lowercase();
     let ext = src
@@ -806,6 +808,12 @@ mod tests {
         assert!(new.contains("![sunset](assets/sunset.png){frame=tint}\n"));
         assert_eq!(new.lines().count(), body.lines().count());
         // Plain is a style of its own, not the absence of one: it is written.
+        let edited = "![Shot (Edited)](assets/shot-(edited).jpg){frame=plain}";
+        let r = parse_line(edited).unwrap();
+        assert_eq!(r.path, "assets/shot-(edited).jpg");
+        assert_eq!(r.to_markdown(), edited);
+        // One that does not pair up ends at the first, as it always did.
+        assert_eq!(parse_line("![a](a(b.jpg)").unwrap().path, "a(b.jpg");
         let plain = parse_line("![p](assets/p.jpg){frame=plain}").unwrap();
         assert_eq!((plain.frame, plain.align, plain.width), (FrameStyle::Plain, Align::Center, None));
         assert_eq!(plain.to_markdown(), "![p](assets/p.jpg){frame=plain}");

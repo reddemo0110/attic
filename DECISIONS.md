@@ -1781,3 +1781,10 @@ image breaks a heading mid-word when the column is under ~100 px.
   (and run `engine_probe`); the old folder is removed after the new one runs.
 - Windows has a zip in the same release; `ENGINE` is `None` there until the
   Windows app needs it.
+
+## 2026-12-13 — Brackets in a picture's file name
+
+- `![…](assets/shot-(edited).jpg)` ended at the first `)`, so the line was
+  not a picture. `markdown::address_end` now lets pairs inside an address
+  be, as CommonMark does; unpaired ones end it at the first `)` as before.
+  New assets also drop `()[]` from their names, for other markdown apps.
