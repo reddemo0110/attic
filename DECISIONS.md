@@ -1788,3 +1788,17 @@ image breaks a heading mid-word when the column is under ~100 px.
   not a picture. `markdown::address_end` now lets pairs inside an address
   be, as CommonMark does; unpaired ones end it at the first `)` as before.
   New assets also drop `()[]` from their names, for other markdown apps.
+
+## 2026-12-13 — Mini immerse mode
+
+- Immersive writing is now "Immerse mode", and Shift+F11 gives its
+  mini: everything the same but the fullscreen request.
+  `ToggleImmersive(full)`; the other mode's key switches between them.
+- Without the header bar nothing moves the window, so the pane's empty top
+  row does (`DragWindow`, double click maximises). It lies behind the note
+  in a `stack`, so the saved badge still clicks and nothing shifts.
+- libcosmic maximises the window on any F11, Shift or not, unseen until
+  now because fullscreen covered it. Its key subscription is off
+  (`set_keyboard_nav(false)`) and taken in as `Message::KeyboardNav`,
+  which does all the same but that.
+- The size of a fullscreen window is no longer saved as the launch size.

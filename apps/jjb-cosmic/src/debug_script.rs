@@ -46,8 +46,8 @@ pub enum Step {
     Themes,
     /// Toggle editor-only layout.
     Solo,
-    /// Immersive writing on/off (fullscreen, nothing but the note).
-    Immersive,
+    /// Immerse mode on/off: over the whole screen, or `immersive:mini`.
+    Immersive(bool),
     /// Import an image file into the note.
     Image(String),
     /// Open the image picker (portal dialog).
@@ -230,7 +230,7 @@ pub fn parse(script: &str) -> Vec<Step> {
                 "redo" => Step::Redo,
                 "themes" => Step::Themes,
                 "solo" => Step::Solo,
-                "immersive" => Step::Immersive,
+                "immersive" => Step::Immersive(arg != "mini"),
                 "image" => Step::Image(unescape(arg)),
                 "pick" => Step::Pick,
                 "pickdir" => Step::PickDir(unescape(arg)),

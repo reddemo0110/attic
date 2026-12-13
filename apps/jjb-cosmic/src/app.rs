@@ -72,10 +72,9 @@ pub struct AppModel {
     pub(crate) correcting: crate::correcting::Correcting,
     show_nav: bool,
     show_list: bool,
-    /// Immersive writing: the window fullscreen, chrome and side panes
-    /// gone, the dock hidden under a hairline. Holds the (nav, list)
-    /// visibility to put back on the way out. Never persisted.
-    immersive: Option<(bool, bool)>,
+    /// Immerse mode: chrome and side panes gone, the dock hidden under a
+    /// hairline. Never persisted.
+    immersive: Option<Immersed>,
     /// The hidden dock is showing because the pointer is on it.
     dock_peek: bool,
     /// Editor typeface, per-pane text sizes (px) and dock scale — all persisted.
@@ -484,8 +483,13 @@ pub enum Message {
     /// The GNOME-style window controls (minimize, maximize/restore).
     WindowMinimize,
     WindowMaximize,
-    /// Immersive writing on/off (fullscreen, nothing but the note).
-    ToggleImmersive,
+    /// Immerse mode on/off (nothing but the note): over the whole screen,
+    /// or `false` for the mini one, which leaves the window its size.
+    ToggleImmersive(bool),
+    /// Move the window by the top of the note, mini immerse's title bar.
+    DragWindow,
+    /// libcosmic's own keys (Tab, Escape, Ctrl+F), all but its F11.
+    KeyboardNav(cosmic::keyboard_nav::Action),
     /// The pointer reached (true) or left (false) the hidden dock.
     DockPeek(bool),
     ImagesDropped(Vec<PathBuf>),
@@ -871,6 +875,8 @@ impl cosmic::Application for AppModel {
 
         // The Appearance drawer sits beside the note, not over it.
         app.core.window.context_is_overlay = false;
+        // Its keys come through `Message::KeyboardNav` instead.
+        app.core.set_keyboard_nav(false);
         // On GNOME the window controls are drawn by `header_end` in
         // libadwaita's style (see gnome.rs); libcosmic's would be accent-tinted.
         if crate::gnome::active() {
@@ -976,6 +982,7 @@ impl cosmic::Application for AppModel {
             ),
             menu::Item::Button(fl!("editor-only"), None, MenuAction::Solo),
             menu::Item::Button(fl!("immersive"), None, MenuAction::Immersive),
+            menu::Item::Button(fl!("immersive-mini"), None, MenuAction::ImmersiveMini),
             menu::Item::Divider,
             menu::Item::Button(fl!("zoom-in"), None, MenuAction::ZoomIn),
             menu::Item::Button(fl!("zoom-out"), None, MenuAction::ZoomOut),
@@ -1229,8 +1236,24 @@ impl cosmic::Application for AppModel {
             .width(Length::Fixed(NOTE_LIST_WIDTH))
             .height(Length::Fill);
 
+        let mut editor = self.editor_frame(&p);
+        if self.immersive.is_some_and(|i| !i.full) {
+            // No title bar to move the window by: the empty row over the
+            // note does it. Behind the note, so the badge still clicks.
+            let handle = widget::mouse_area(
+                widget::Space::new()
+                    .width(Length::Fill)
+                    .height(Length::Fixed(40.0)),
+            )
+            .on_drag(Message::DragWindow)
+            .on_double_press(Message::WindowMaximize);
+            editor = cosmic::iced::widget::stack([handle.into(), editor])
+                .width(Length::Fill)
+                .height(Length::Fill)
+                .into();
+        }
         let mut editor_col = widget::column::with_capacity(3)
-            .push(self.editor_frame(&p))
+            .push(editor)
             .width(Length::Fill)
             .height(Length::Fill);
         if !self.backlinks.is_empty() && self.immersive.is_none() {
@@ -1275,6 +1298,7 @@ impl cosmic::Application for AppModel {
 
     fn subscription(&self) -> Subscription<Self::Message> {
         let mut subscriptions = vec![
+            cosmic::keyboard_nav::subscription().map(Message::KeyboardNav),
             self.core()
                 .watch_config::<Config>(Self::APP_ID)
                 .map(|update| Message::UpdateConfig(update.config)),
@@ -2824,9 +2848,10 @@ impl AppModel {
             }
 
             Message::WindowResized(w, h) => {
-                // A maximised size is the compositor's, not a choice worth
-                // restoring; remember the free-floating one.
-                if !self.core.window.is_maximized && w >= 1.0 && h >= 1.0 {
+                // A maximised or fullscreen size is the compositor's, not a
+                // choice worth restoring; remember the free-floating one.
+                let full = self.immersive.is_some_and(|i| i.full);
+                if !full && !self.core.window.is_maximized && w >= 1.0 && h >= 1.0 {
                     self.win_size = Some((w.round() as u32, h.round() as u32));
                 }
             }
@@ -3126,30 +3151,52 @@ impl AppModel {
                 }
             }
 
-            Message::ToggleImmersive => {
+            Message::ToggleImmersive(full) => {
+                use cosmic::iced::window::{Mode, set_mode};
                 let Some(id) = self.core.main_window_id() else {
                     return Task::none();
                 };
-                use cosmic::iced::window::{Mode, set_mode};
-                match self.immersive.take() {
-                    Some((nav, list)) => {
-                        self.show_nav = nav;
-                        self.show_list = list;
-                        self.dock_peek = false;
-                        self.core.window.show_headerbar = true;
-                        return set_mode(id, Mode::Windowed);
+                match &mut self.immersive {
+                    Some(now) if now.full == full => return self.leave_immersive(),
+                    // From one to the other: only the window changes.
+                    Some(now) => {
+                        now.full = full;
+                        let mode = if full { Mode::Fullscreen } else { Mode::Windowed };
+                        return set_mode(id, mode);
                     }
-                    None => {
-                        self.immersive = Some((self.show_nav, self.show_list));
-                        self.show_nav = false;
-                        self.show_list = false;
-                        self.dock_peek = false;
-                        self.dock_open = false;
-                        self.core.window.show_context = false;
-                        self.core.window.show_headerbar = false;
-                        return Task::batch([set_mode(id, Mode::Fullscreen), self.focus_editor()]);
-                    }
+                    None => {}
                 }
+                self.immersive = Some(Immersed {
+                    full,
+                    nav: self.show_nav,
+                    list: self.show_list,
+                });
+                self.show_nav = false;
+                self.show_list = false;
+                self.dock_peek = false;
+                self.dock_open = false;
+                self.core.window.show_context = false;
+                self.core.window.show_headerbar = false;
+                let focus = self.focus_editor();
+                if full {
+                    return Task::batch([set_mode(id, Mode::Fullscreen), focus]);
+                }
+                return focus;
+            }
+
+            Message::DragWindow => return self.core.drag(None),
+
+            Message::KeyboardNav(action) => {
+                use cosmic::iced::widget::operation;
+                use cosmic::keyboard_nav::Action;
+                return match action {
+                    Action::FocusNext => operation::focus_next(),
+                    Action::FocusPrevious => operation::focus_previous(),
+                    Action::Escape => cosmic::Application::on_escape(self),
+                    Action::Search => cosmic::Application::on_search(self),
+                    // Maximises the window, on top of what F11 does here.
+                    Action::Fullscreen => Task::none(),
+                };
             }
 
             Message::DockPeek(on) => {
@@ -3754,7 +3801,7 @@ impl AppModel {
                     && modifiers.is_empty()
                     && matches!(key, keyboard::Key::Named(keyboard::key::Named::Escape))
                 {
-                    return self.update(Message::ToggleImmersive);
+                    return self.leave_immersive();
                 }
                 let action = self
                     .key_binds
@@ -3791,7 +3838,8 @@ impl AppModel {
                     grammar: config.proof_grammar,
                 };
                 if let Some(restore) = self.immersive.as_mut() {
-                    *restore = (!config.hide_nav, !config.hide_list);
+                    restore.nav = !config.hide_nav;
+                    restore.list = !config.hide_list;
                 } else {
                     self.show_nav = !config.hide_nav;
                     self.show_list = !config.hide_list;
@@ -4799,7 +4847,23 @@ impl AppModel {
         }
     }
 
-    /// Immersive writing's dock: a short hairline at the foot of the note
+    /// Put everything immerse mode took away back.
+    fn leave_immersive(&mut self) -> Task<cosmic::Action<Message>> {
+        use cosmic::iced::window::{Mode, set_mode};
+        let Some(was) = self.immersive.take() else {
+            return Task::none();
+        };
+        self.show_nav = was.nav;
+        self.show_list = was.list;
+        self.dock_peek = false;
+        self.core.window.show_headerbar = true;
+        match self.core.main_window_id() {
+            Some(id) if was.full => set_mode(id, Mode::Windowed),
+            _ => Task::none(),
+        }
+    }
+
+    /// Immerse mode's dock: a short hairline at the foot of the note
     /// while hidden; the pointer on it brings the dock up, leaving it
     /// puts it away.
     fn hidden_dock<'a>(&'a self, p: &Palette) -> Element<'a, Message> {
@@ -6464,6 +6528,7 @@ impl AppModel {
                     (fl!("show-list"), MenuAction::ToggleList),
                     (fl!("editor-only"), MenuAction::Solo),
                     (fl!("immersive"), MenuAction::Immersive),
+                    (fl!("immersive-mini"), MenuAction::ImmersiveMini),
                     (fl!("zoom-in"), MenuAction::ZoomIn),
                     (fl!("zoom-out"), MenuAction::ZoomOut),
                     (fl!("zoom-reset"), MenuAction::ZoomReset),
@@ -8849,7 +8914,7 @@ impl AppModel {
             Step::Redo => self.update(Message::Redo),
             Step::Themes => self.update(Message::ToggleContextPage(ContextPage::Themes)),
             Step::Solo => self.update(Message::ToggleSolo),
-            Step::Immersive => self.update(Message::ToggleImmersive),
+            Step::Immersive(full) => self.update(Message::ToggleImmersive(full)),
             Step::Image(path) => self.update(Message::ImagesDropped(vec![PathBuf::from(path)])),
             Step::Pick => self.update(Message::PickImage),
             Step::Attach(path) => self.import_file_at(std::path::Path::new(&path), None),
@@ -9710,6 +9775,13 @@ fn key_binds() -> HashMap<menu::KeyBind, MenuAction> {
         },
         MenuAction::Immersive,
     );
+    binds.insert(
+        menu::KeyBind {
+            modifiers: vec![Shift],
+            key: Key::Named(keyboard::key::Named::F11),
+        },
+        MenuAction::ImmersiveMini,
+    );
     binds
 }
 
@@ -9811,6 +9883,16 @@ pub struct ImageDrag {
     active: bool,
     /// Body line the picture will sit before when dropped.
     target: Option<usize>,
+}
+
+/// Immerse mode, while it is on.
+#[derive(Debug, Clone, Copy)]
+struct Immersed {
+    /// Over the whole screen; the mini one leaves the window as it is.
+    full: bool,
+    /// The side panes to put back on the way out.
+    nav: bool,
+    list: bool,
 }
 
 /// A drag-resize in progress on an image block.
@@ -10004,6 +10086,7 @@ pub enum MenuAction {
     ToggleList,
     Solo,
     Immersive,
+    ImmersiveMini,
     ZoomIn,
     ZoomOut,
     ZoomReset,
@@ -10033,7 +10116,8 @@ impl menu::action::MenuAction for MenuAction {
             MenuAction::ToggleNav => Message::ToggleNav,
             MenuAction::ToggleList => Message::ToggleList,
             MenuAction::Solo => Message::ToggleSolo,
-            MenuAction::Immersive => Message::ToggleImmersive,
+            MenuAction::Immersive => Message::ToggleImmersive(true),
+            MenuAction::ImmersiveMini => Message::ToggleImmersive(false),
             MenuAction::ZoomIn => Message::SizeStep(Pane::Editor, 1),
             MenuAction::ZoomOut => Message::SizeStep(Pane::Editor, -1),
             MenuAction::ZoomReset => Message::SizeReset(Pane::Editor),

@@ -79,7 +79,11 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   blue one. Both off by default, so you can just write and check later. The
   word you are typing is never marked. Australian English; `#tags`,
   `[[links]]`, code and web addresses are left alone. Works offline.
-- **Immersive writing** (View menu, or **F11**): the window takes the whole
+- **Mini immerse mode** (View menu, or **Shift+F11**): the same quiet page
+  as Immerse mode, but the window keeps its size and place. Drag it by the
+  empty strip at the top of the note; **Esc** or Shift+F11 brings
+  everything back. F11 goes from one to the other.
+- **Immerse mode** (View menu, or **F11**): the window takes the whole
   screen, GNOME's top bar and dock included, and everything but the note
   goes away: no folders, no notes list, no menu bar. The dock hides under
   a short hairline at the foot of the page; rest the pointer on it and the
@@ -139,6 +143,9 @@ Format after [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   staying COSMIC blue.
 
 ### Fixed
+- **F11 no longer maximises the window** behind Immerse mode, so leaving it
+  gives you back the window you had, and Attic no longer reopens at the
+  size of the whole screen afterwards.
 - **Pictures with brackets in their name**, like `Photo (Edited).jpg`,
   showed up as a line of text instead of the picture. They work now, and
   notes that already have such a line show the picture again.
